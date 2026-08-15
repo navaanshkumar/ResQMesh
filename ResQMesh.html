@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResQMesh — Ground Relay</title>
+<style>
+  :root{
+    --bg:#0a0d0a;
+    --panel:#10140f;
+    --line:#243024;
+    --signal:#7cf29c;
+    --signal-dim:#3f6b4d;
+    --urgent:#ff5d4a;
+    --amber:#f2b84b;
+    --ink:#e8f0e8;
+    --ink-dim:#8fa090;
+    --mono: 'Courier New', ui-monospace, monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family: var(--mono);
+    min-height:100vh;
+    padding:0 0 40px 0;
+  }
+  .scan{
+    position:fixed; inset:0; pointer-events:none; z-index:50;
+    background: repeating-linear-gradient(0deg, rgba(124,242,156,0.02) 0px, rgba(124,242,156,0.02) 1px, transparent 1px, transparent 3px);
+  }
+  header{
+    border-bottom:1px solid var(--line);
+    padding:18px 20px 14px 20px;
+    position:sticky; top:0; background:var(--bg); z-index:10;
+  }
+  .brand{
+    display:flex; align-items:baseline; gap:10px;
+  }
+  .brand .dot{
+    width:9px; height:9px; border-radius:50%; background:var(--signal);
+    box-shadow:0 0 8px var(--signal);
+    animation:pulse 1.6s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{ font-size:19px; letter-spacing:3px; font-weight:700; }
+  .tag{ font-size:10px; color:var(--ink-dim); letter-spacing:2px; margin-top:4px;}
+  .status{
+    margin-top:10px; font-size:11px; color:var(--signal-dim);
+    display:flex; gap:14px; flex-wrap:wrap;
+  }
+  .status b{ color:var(--signal); font-weight:700;}
+
+  main{ max-width:640px; margin:0 auto; padding:20px; }
+
+  .sos{
+    width:100%; padding:18px; background:linear-gradient(180deg,#2a0f0c,#1a0908);
+    border:1px solid var(--urgent); border-radius:2px; color:var(--urgent);
+    font-family:var(--mono); font-weight:700; letter-spacing:3px; font-size:14px;
+    cursor:pointer; margin-bottom:20px;
+  }
+  .sos:active{ transform:scale(0.98); }
+  .sos small{ display:block; font-weight:400; letter-spacing:1px; color:#c98c84; margin-top:4px; font-size:10px;}
+
+  form{
+    background:var(--panel); border:1px solid var(--line); padding:16px; margin-bottom:22px;
+  }
+  .form-label{ font-size:10px; letter-spacing:2px; color:var(--ink-dim); display:block; margin-bottom:6px;}
+  input[type=text], textarea{
+    width:100%; background:#070907; border:1px solid var(--line); color:var(--ink);
+    font-family:var(--mono); padding:10px; font-size:13px; margin-bottom:14px;
+  }
+  textarea{ resize:vertical; min-height:50px; }
+  .need-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;}
+  .need-opt{
+    border:1px solid var(--line); padding:10px 6px; text-align:center; font-size:11px;
+    letter-spacing:1px; cursor:pointer; color:var(--ink-dim);
+  }
+  .need-opt.active{ border-color:var(--signal); color:var(--signal); background:#0d1a10;}
+  .gps-row{ display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:11px; color:var(--ink-dim);}
+  .gps-row button{
+    background:none; border:1px solid var(--line); color:var(--signal); font-family:var(--mono);
+    padding:6px 10px; cursor:pointer; font-size:11px;
+  }
+  .submit-btn{
+    width:100%; padding:13px; background:var(--signal); border:none; color:#08130a;
+    font-family:var(--mono); font-weight:700; letter-spacing:2px; cursor:pointer; font-size:12px;
+  }
+  .submit-btn:disabled{ opacity:.4; }
+
+  .feed-head{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;
+  }
+  .feed-head h2{ font-size:12px; letter-spacing:3px; color:var(--ink-dim);}
+  .empty{ color:var(--ink-dim); font-size:12px; padding:30px 0; text-align:center; border:1px dashed var(--line);}
+
+  .card{
+    border:1px solid var(--line); border-left:3px solid var(--signal-dim);
+    background:var(--panel); padding:12px 14px; margin-bottom:10px; position:relative;
+  }
+  .card.urgent{ border-left-color:var(--urgent); }
+  .card.medical{ border-left-color:var(--amber); }
+  .card-top{ display:flex; justify-content:space-between; font-size:10px; color:var(--ink-dim); margin-bottom:6px; letter-spacing:1px;}
+  .card-type{ font-weight:700; letter-spacing:2px; font-size:11px;}
+  .card-type.SOS{ color:var(--urgent); }
+  .card-type.MEDICAL{ color:var(--amber); }
+  .card-type.SHELTER, .card-type.FOOD{ color:var(--signal); }
+  .card-name{ font-size:13px; margin-bottom:4px; font-weight:700;}
+  .card-msg{ font-size:12px; color:var(--ink-dim); line-height:1.5;}
+  .card-loc{ font-size:10px; color:var(--signal-dim); margin-top:8px;}
+
+  footer{ max-width:640px; margin:30px auto 0; padding:0 20px; font-size:10px; color:var(--ink-dim); letter-spacing:1px; line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="scan"></div>
+<header>
+  <div class="brand"><span class="dot"></span><h1>ResQMesh</h1></div>
+  <div class="tag">GROUND RELAY — OFFLINE-FIRST COORDINATION NODE</div>
+  <div class="status">
+    <span>NODE ID: <b id="nodeId">—</b></span>
+    <span>PEERS SEEN: <b id="peerCount">1</b></span>
+    <span>LAST SYNC: <b id="lastSync">—</b></span>
+  </div>
+</header>
+
+<main>
+  <button class="sos" id="sosBtn">⚠ SEND SOS NOW
+    <small>one tap · auto-fills your location · fastest way to signal</small>
+  </button>
+
+  <form id="reportForm">
+    <label class="form-label">YOUR NAME</label>
+    <input type="text" id="name" placeholder="e.g. Aman" required>
+
+    <label class="form-label">NEED TYPE</label>
+    <div class="need-grid" id="needGrid">
+      <div class="need-opt" data-val="MEDICAL">MEDICAL</div>
+      <div class="need-opt" data-val="FOOD">FOOD / WATER</div>
+      <div class="need-opt" data-val="SHELTER">SHELTER</div>
+      <div class="need-opt" data-val="TRAPPED">TRAPPED</div>
+    </div>
+
+    <label class="form-label">DETAILS</label>
+    <textarea id="msg" placeholder="Short note — how many people, condition, anything responders should know"></textarea>
+
+    <div class="gps-row">
+      <span id="gpsStatus">Location: not captured</span>
+      <button type="button" id="gpsBtn">GET GPS</button>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submitBtn">BROADCAST TO NETWORK</button>
+  </form>
+
+  <div class="feed-head">
+    <h2>LIVE FEED</h2>
+    <span id="feedCount" style="font-size:10px;color:var(--ink-dim)">0 signals</span>
+  </div>
+  <div id="feed"><div class="empty">No signals yet. Waiting for first broadcast…</div></div>
+</main>
+
+<footer>
+  ⓘ This demo syncs over the network reaching this device. In a zero-connectivity deployment, this layer is replaced by direct BLE / Wi-Fi Direct device-to-device relay so it works with no network at all.
+</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ======= PASTE YOUR FIREBASE CONFIG HERE (from Firebase Console > Project Settings) =======
+const firebaseConfig = {
+  apiKey: "AIzaSyBBvDIEMU0DGCXN7UYE6ZocZ2r7ZrRG1HM",
+  authDomain: "resqmesh-b88bc.firebaseapp.com",
+  projectId: "resqmesh-b88bc",
+  storageBucket: "resqmesh-b88bc.firebasestorage.app",
+  messagingSenderId: "853957265233",
+  appId: "1:853957265233:web:71ac27f901671d79653570"
+};
+// ============================================================================================
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const nodeId = Math.random().toString(36).slice(2,6).toUpperCase();
+document.getElementById('nodeId').textContent = nodeId;
+
+let selectedNeed = null;
+let gps = null;
+
+document.querySelectorAll('.need-opt').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    document.querySelectorAll('.need-opt').forEach(x=>x.classList.remove('active'));
+    el.classList.add('active');
+    selectedNeed = el.dataset.val;
+  });
+});
+
+document.getElementById('gpsBtn').addEventListener('click', captureGPS);
+
+function captureGPS(){
+  const statusEl = document.getElementById('gpsStatus');
+  if(!navigator.geolocation){ statusEl.textContent='Location: unsupported on this browser'; return; }
+  statusEl.textContent = 'Location: locating…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    gps = { lat: pos.coords.latitude.toFixed(5), lng: pos.coords.longitude.toFixed(5) };
+    statusEl.textContent = `Location: ${gps.lat}, ${gps.lng}`;
+  }, err=>{
+    statusEl.textContent = 'Location: denied / unavailable';
+  }, { enableHighAccuracy:true, timeout:8000 });
+}
+
+async function broadcast(entry){
+  try{
+    await db.collection('signals').add(entry);
+  }catch(e){ console.error('broadcast failed', e); alert('Could not send — check your Firebase config and internet connection.'); }
+}
+
+document.getElementById('reportForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const name = document.getElementById('name').value.trim() || 'Unknown';
+  const msg = document.getElementById('msg').value.trim();
+  if(!selectedNeed){ alert('Pick a need type first.'); return; }
+  if(!gps) captureGPS();
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent='SENDING…';
+  await broadcast({
+    type: selectedNeed, name, msg, gps, node: nodeId, ts: Date.now()
+  });
+  btn.disabled = false; btn.textContent='BROADCAST TO NETWORK';
+  document.getElementById('msg').value='';
+  refreshFeed();
+});
+
+document.getElementById('sosBtn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('sosBtn');
+  btn.disabled = true;
+  if(!gps){
+    await new Promise(res=>{
+      navigator.geolocation.getCurrentPosition(pos=>{
+        gps = { lat: pos.coords.latitude.toFixed(5), lng: pos.coords.longitude.toFixed(5) };
+        res();
+      }, ()=>res(), { enableHighAccuracy:true, timeout:6000 });
+    });
+  }
+  await broadcast({
+    type:'SOS',
+    name: document.getElementById('name').value.trim() || 'Unknown',
+    msg: 'IMMEDIATE ASSISTANCE REQUIRED',
+    gps, node: nodeId, ts: Date.now()
+  });
+  btn.disabled = false;
+  refreshFeed();
+});
+
+const urgencyRank = { SOS:0, MEDICAL:1, TRAPPED:2, SHELTER:3, FOOD:4 };
+let knownNodes = new Set([nodeId]);
+
+function renderFeed(entries){
+  entries.sort((a,b)=> (urgencyRank[a.type]-urgencyRank[b.type]) || (b.ts-a.ts));
+  entries.forEach(en=>knownNodes.add(en.node));
+  document.getElementById('peerCount').textContent = knownNodes.size;
+  document.getElementById('lastSync').textContent = new Date().toLocaleTimeString();
+  document.getElementById('feedCount').textContent = entries.length + ' signal' + (entries.length===1?'':'s');
+
+  const feed = document.getElementById('feed');
+  if(entries.length===0){
+    feed.innerHTML = '<div class="empty">No signals yet. Waiting for first broadcast…</div>';
+    return;
+  }
+  feed.innerHTML = entries.map(en=>{
+    const cls = en.type==='SOS' ? 'urgent' : (en.type==='MEDICAL' ? 'medical' : '');
+    const loc = en.gps ? `📍 ${en.gps.lat}, ${en.gps.lng}` : '📍 location unavailable';
+    const time = new Date(en.ts).toLocaleTimeString();
+    return `<div class="card ${cls}">
+      <div class="card-top"><span class="card-type ${en.type}">${en.type}</span><span>${time} · node ${en.node}</span></div>
+      <div class="card-name">${escapeHtml(en.name)}</div>
+      <div class="card-msg">${escapeHtml(en.msg||'')}</div>
+      <div class="card-loc">${loc}</div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div'); d.textContent = s; return d.innerHTML;
+}
+
+// Real-time listener — fires instantly whenever any device broadcasts, no polling needed
+db.collection('signals').orderBy('ts','desc').onSnapshot(snapshot=>{
+  const entries = snapshot.docs.map(doc=>doc.data());
+  renderFeed(entries);
+}, err=>{
+  console.error('listener failed', err);
+  document.getElementById('feed').innerHTML = '<div class="empty">Sync error — check your Firebase config values.</div>';
+});
+</script>
+</body>
+</html>
